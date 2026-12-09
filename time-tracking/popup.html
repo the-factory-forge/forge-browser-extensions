@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Forge Time Tracking</title>
+    <link rel="icon" href="icons/corner-32.png">
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/corner-96.png" width="32" height="32" alt="">
+        <h1>Time Tracking</h1>
+        <button id="edit" type="button" class="quiet" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M10 2h4l.5 2.5 1.4.6L18 3.7l2.3 2.3-1.4 2.1.6 1.4L22 10v4l-2.5.5-.6 1.4 1.4 2.1-2.3 2.3-2.1-1.4-1.4.6L14 22h-4l-.5-2.5-1.4-.6L6 20.3 3.7 18l1.4-2.1-.6-1.4L2 14v-4l2.5-.5.6-1.4L3.7 6 6 3.7l2.1 1.4 1.4-.6Z"/>
+            <circle cx="12" cy="12" r="3.5"/>
+          </svg>
+          Settings
+        </button>
+      </header>
+
+      <form id="settings" hidden>
+        <h2>Connect to Forge</h2>
+        <label for="endpoint">API endpoint URL</label>
+        <input id="endpoint" type="url" required autocomplete="url" spellcheck="false" aria-describedby="endpoint-help"
+          placeholder="https://forge.example.com/api/extensions/time-tracking">
+        <p id="endpoint-help" class="hint">Sign in to Forge in this browser to track time.</p>
+        <div class="actions">
+          <button id="connect" type="submit" class="primary">Connect</button>
+          <button id="cancel" type="button" hidden>Cancel</button>
+          <button id="disconnect" type="button" class="quiet danger" hidden>Disconnect</button>
+        </div>
+      </form>
+
+      <section id="workspace" aria-busy="true" hidden>
+        <section aria-labelledby="current-heading" class="current-section">
+          <h2 id="current-heading">Current timer</h2>
+          <div class="current-row">
+            <div>
+              <p id="current"></p>
+              <p id="project" class="hint"></p>
+            </div>
+            <button id="delete-running" type="button" class="quiet danger" aria-label="Delete running entry"
+              title="Delete running entry" hidden disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 7h16m-11 0V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/>
+              </svg>
+            </button>
+            <button id="timer-toggle" type="button" disabled>Start timer</button>
+          </div>
+        </section>
+        <form id="entry">
+          <h2>New timer</h2>
+          <label for="project-choice">Project</label>
+          <select id="project-choice" required disabled>
+            <option value="">Choose a project</option>
+          </select>
+          <label for="task">Task <span class="hint">(optional)</span></label>
+          <input id="task" maxlength="250" autocomplete="off" disabled>
+          <button id="switch-timer" type="submit" class="primary" disabled hidden>Switch timer</button>
+        </form>
+        <section id="review" aria-labelledby="review-heading" hidden>
+          <h2 id="review-heading">Switch timers?</h2>
+          <p id="review-text"></p>
+          <div class="actions">
+            <button id="confirm" class="primary" type="button">Switch timers</button>
+            <button id="keep" type="button">Keep current timer</button>
+          </div>
+        </section>
+      </section>
+
+      <p id="status" role="status">Loading…</p>
+      <a id="sign-in" target="_blank" rel="noopener noreferrer" hidden></a>
+      <button id="retry" type="button" hidden>Retry</button>
+    </main>
+  </body>
+</html>
