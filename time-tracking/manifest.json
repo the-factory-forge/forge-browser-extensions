@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Forge Time Tracking",
-  "version": "0.1.0",
+  "version": "0.0.0.1",
+  "version_name": "0.0.1-rc.0",
   "description": "Track time and sync it with your own software",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq4aZgAsglyMSmn7G1OvMDKyC1/NWBl05LOoQesU03B+5d8hVa7ypM6iWECsurEDPcUBwTl8hh+GrVpMST0XOi5E0WWxUFysbQsBHxp53ioYIjB/EmhVVOGHrCi6aywXSO9cg5ipFPhdNb33XwR9ZT/1by4JTxhpkx5kypVB0iSdWWjgg9WNZ0+Bw7F/gCBGRyTIN//J7cYB9R6a1xO13A+Z56lOecBSaq61UZ88QAROysYeeC84Oa9BETlEs9hzW1TCFiWXhsx1yllgJPx6C0/NHPZ5jOP0j/3zJOpIVb+v9nvLiVDEu8U8znlZFhAHY/+gGX7MfdhqnJBpIg1pEzQIDAQAB",
   "icons": {
