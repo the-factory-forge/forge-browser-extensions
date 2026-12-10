@@ -41,3 +41,13 @@ The extension stores the endpoint and project choices locally. Starting from an 
 ### Verify
 
 Run `node --test tests/*.test.mjs` with Node.js 22.12 or later.
+
+### Package for the Chrome Web Store
+
+Run this command from the repository root to package the first release candidate.
+
+```sh
+python3 scripts/package-extension.py time-tracking v0.0.1-rc.0
+```
+
+The command writes `dist/time-tracking.zip`. Omit the tag to package the current commit.
