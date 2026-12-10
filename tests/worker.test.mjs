@@ -9,7 +9,7 @@ const popup = { id: "test", url: "chrome-extension://test/popup.html" };
 const github = { id: "test", url: "https://github.com/acme/site/issues/12", frameId: 0, tab: { id: 1 } };
 const repo = "acme/site";
 let storage, signals, grants, state, requests, respond, loggedIn;
-let alarms, onAlarm, onStartup, badge;
+let alarms, onAlarm, onStartup, onExternal, onTabRemoved, badge;
 const idleIcon = { 16: "icons/corner-16.png", 32: "icons/corner-32.png" };
 const runningIcon = { 16: "icons/corner-running-16.png", 32: "icons/corner-running-32.png" };
 const access = {};
@@ -17,8 +17,10 @@ globalThis.chrome = {
   runtime: {
     id: "test", getURL: name => "chrome-extension://test/" + name,
     onMessage: { addListener: callback => { respond = callback; } },
+    onMessageExternal: { addListener: callback => { onExternal = callback; } },
     onStartup: { addListener: callback => { onStartup = callback; } },
   },
+  tabs: { onRemoved: { addListener: callback => { onTabRemoved = callback; } } },
   action: {
     setBadgeText: async ({ text }) => { badge.text = text; },
     setIcon: async ({ path }) => { badge.icon = path; },
@@ -512,4 +514,94 @@ test("refreshes distinguish temporary outages from denied access and invalid tim
   assert.equal((await send("state", { repo })).transient, true);
   globalThis.fetch = async () => Response.json({ projects: [] });
   assert.equal((await send("state", { repo })).transient, false);
+});
+
+const customer = "https://customer.example.test:9443";
+const external = { origin: customer, url: customer + "/intranet/time/tracking#week", tab: { id: 11 }, frameId: 0 };
+const connectionPage = { id: "test", url: "chrome-extension://test/connect.html", tab: external.tab, frameId: 0 };
+const pairingMessage = { type: "forge-time-tracking:connect" };
+
+function propose(sender = external, message = pairingMessage) {
+  return new Promise(resolve => {
+    if (onExternal(message, sender, resolve) !== true) resolve(null);
+  });
+}
+
+test("a site proposes only its own origin; its top-level extension page verifies, connects and consumes the request", async () => {
+  const before = requests.length;
+  const offer = await propose();
+  assert.deepEqual(Object.keys(offer), ["nonce"]);
+  assert.match(offer.nonce, /^[0-9a-f-]{36}$/);
+  assert.equal(storage.endpoint, endpoint);
+  assert.equal(requests.length, before);
+  assert.equal(grants.size, 1);
+  await restartWorker();
+  const page = { ...connectionPage, url: connectionPage.url + "#" + offer.nonce };
+  assert.deepEqual(await send("reviewPairing", offer, page), { ok: true, origin: customer, previousEndpoint: endpoint });
+  for (const caller of [{ ...page, tab: { id: 12 } }, { ...page, frameId: 1 }, github, external]) {
+    assert.equal((await send("reviewPairing", offer, caller)).ok, false);
+  }
+  grants.add(sitePermission(customer));
+  const approval = { ...offer, reviewedOrigin: customer, previousEndpoint: endpoint };
+  assert.deepEqual(await send("confirmPairing", approval, page), { ok: true });
+  assert.equal(storage.endpoint, customer + "/api/extensions/time-tracking");
+  assert.deepEqual(requests.at(-1), { url: storage.endpoint, body: { action: "state" } });
+  assert.equal(storage.pendingPairings, undefined);
+  assert.equal(grants.has(sitePermission(endpoint)), false);
+  assert.equal((await send("confirmPairing", approval, page)).ok, false);
+  assert.equal(grants.has(sitePermission(customer)), true);
+});
+
+test("external messages reject frame, origin, transport and payload mismatches before any pairing state", async () => {
+  for (const sender of [
+    { ...external, frameId: 1 }, { ...external, tab: undefined }, { ...external, id: "other-extension" },
+    { ...external, origin: "null" }, { ...external, url: "https://somewhere-else.example/time" },
+    { ...external, origin: "http://customer.example.test", url: "http://customer.example.test/time" },
+  ]) assert.equal(await propose(sender), null);
+  assert.equal(await propose(external, { ...pairingMessage, endpoint }), null);
+  assert.equal(await propose(external, { type: "state" }), null);
+  assert.deepEqual(storage, { endpoint });
+  assert.ok((await propose({ ...external, origin: "http://localhost:4000", url: "http://localhost:4000/time" })).nonce);
+});
+
+test("pairing never stores an unauthenticated site, even on the first connection", async () => {
+  storage = {};
+  const offer = await propose();
+  const approval = { ...offer, reviewedOrigin: customer, previousEndpoint: null };
+  loggedIn = false;
+  grants.add(sitePermission(customer));
+  assert.equal((await send("confirmPairing", approval, connectionPage)).status, 401);
+  assert.equal(storage.endpoint, undefined);
+  assert.equal(grants.has(sitePermission(customer)), false);
+  loggedIn = true;
+  grants.add(sitePermission(customer));
+  assert.equal((await send("confirmPairing", approval, connectionPage)).ok, true);
+});
+
+test("stale, cancelled and expired requests preserve the current site; closing a tab discards its proposal", async () => {
+  const earlier = { ...external, url: "https://earlier.example/time", origin: "https://earlier.example" };
+  const superseded = await propose(earlier);
+  assert.deepEqual(await propose(earlier), superseded);
+  const current = await propose();
+  const otherTab = await propose({ ...external, tab: { id: 12 } });
+  assert.equal((await send("reviewPairing", superseded, connectionPage)).ok, false);
+  assert.equal((await send("reviewPairing", current, connectionPage)).ok, true);
+  await onTabRemoved(12);
+  assert.equal(storage.pendingPairings.some(p => p.nonce === otherTab.nonce), false);
+  assert.deepEqual(await send("cancelPairing", current, connectionPage), { ok: true });
+  assert.equal(storage.pendingPairings, undefined);
+  const expired = await propose();
+  storage.pendingPairings[0].expires = Date.now() - 1;
+  const count = requests.length;
+  const approval = { ...expired, reviewedOrigin: customer, previousEndpoint: endpoint };
+  grants.add(sitePermission(customer));
+  assert.equal((await send("confirmPairing", approval, connectionPage)).ok, false);
+  assert.equal(grants.has(sitePermission(customer)), false);
+  const stale = await propose();
+  storage.endpoint = "https://new.example.test/api/timer";
+  grants.add(sitePermission(customer));
+  assert.equal((await send("confirmPairing", { ...approval, ...stale }, connectionPage)).ok, false);
+  assert.equal(storage.endpoint, "https://new.example.test/api/timer");
+  assert.equal(grants.has(sitePermission(customer)), false);
+  assert.equal(requests.length, count);
 });

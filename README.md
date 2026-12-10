@@ -8,16 +8,19 @@ Pin the Corner **C** to see a green dot in the icon’s upper-right corner while
 
 ### Install and connect
 
-1. Deploy the site's [Time Tracking extension adapter](https://github.com/the-factory-forge/forge-registry/blob/main/docs/time-tracking.md#browser-extension) and sign in to Forge as an employee in the same Chromium profile.
-2. In `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the [time-tracking](./time-tracking) folder. Reload any already-open GitHub issues.
-3. Open **Forge Time Tracking** from the toolbar and enter the full API endpoint. On The Corner Factory site, append `/api/extensions/time-tracking` to the site's origin. Choose **Connect** and grant access to that host. Use HTTPS, or HTTP on localhost or 127.0.0.1 for development.
-4. If asked to sign in, follow the site link, then reopen the popup. Signing out of Forge ends timer access. **Disconnect** forgets the endpoint and its project choices in this browser.
+1. Install Forge Time Tracking in Chrome. For local development, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the [time-tracking](./time-tracking) folder.
+2. In the same browser profile, sign in to your Forge site, open **Time Tracking**, and click **Connect browser extension**.
+3. The extension shows the requesting site's address. Check it, click **Connect**, then allow access to that site if Chrome asks. When the extension confirms the connection, choose **Return to Forge**. Reload any GitHub issue that was already open when you installed the extension.
+
+Connecting a different site replaces the current connection after the new site verifies your session. For older Forge sites or a custom endpoint, you can still enter the full HTTPS API endpoint in the extension's **Settings**. Local development also supports HTTP on `localhost` and `127.0.0.1`. **Disconnect** forgets the endpoint and its project preferences.
 
 Existing installations keep their previously configured Forge site. The toolbar remembers its project choice per endpoint and employee. Chromium must allow extension requests to carry the site's session cookie. [Chromium extension cookie behavior](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies#partitioning-and-samesite-behavior)
 
 ### Host contract
 
-The worker sends credentialed JSON requests to the configured endpoint. The browser supplies the Forge session cookie. The unpacked extension ID is `hlhbbgmbfabhkeijojpahcfnkehdjagl`. Mount the registry handler with its trusted extension origin, the host's employee session resolver, permitted projects and timer service. Keep the deployed extension ID and the origin allowlist aligned.
+Deploy the site's [Time Tracking extension adapter](https://github.com/the-factory-forge/forge-registry/blob/main/docs/time-tracking.md#browser-extension) at `/api/extensions/time-tracking` with the host's staff session resolver, permitted projects and timer service. Site pairing derives that endpoint from the requesting tab's origin. The worker sends credentialed JSON requests using the browser's Forge session cookie.
+
+The registry handler defaults to the official Web Store extension, `cendminghofpnifmgijgjjighmidoiao`. To also support the unpacked build for development, configure the handler's `extensionOrigin` as `chrome-extension://hlhbbgmbfabhkeijojpahcfnkehdjagl`.
 
 | Request | Successful JSON response |
 | --- | --- |
@@ -44,10 +47,10 @@ Run `node --test tests/*.test.mjs` with Node.js 22.12 or later.
 
 ### Package for the Chrome Web Store
 
-Run this command from the repository root to package the first release candidate.
+Run this command from the repository root to package the extension from the current commit.
 
 ```sh
-python3 scripts/package-extension.py time-tracking v0.0.1-rc.0
+python3 scripts/package-extension.py time-tracking
 ```
 
-The command writes `dist/time-tracking.zip`. Omit the tag to package the current commit.
+The command writes `dist/time-tracking.zip`. Pass a release tag as the second argument to package that revision.

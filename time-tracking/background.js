@@ -15,7 +15,10 @@ const storageReady = Promise.all([
   chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
   chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" }),
 ]).then(async () => {
-  const { endpoint, connection, site } = await chrome.storage.local.get(["endpoint", "connection", "site"]);
+  const { endpoint, connection, site, pendingPairings } = await chrome.storage.local.get(["endpoint", "connection", "site", "pendingPairings"]);
+  if (pendingPairings?.some(p => p.expires <= Date.now())) {
+    await savePairings(pendingPairings.filter(p => p.expires > Date.now()));
+  }
   if (!connection && !site) return;
   // Previous builds saved a site or a connection object. Retain only the endpoint.
   if (!endpoint) {
@@ -191,7 +194,7 @@ async function pollIndicator() {
   }
 }
 
-async function configure(message) {
+async function configure(message, requireSession = false) {
   const { endpoint: previous } = await chrome.storage.local.get("endpoint");
   if (message.type === "connect") {
     const endpoint = endpointUrl(message.endpoint);
@@ -200,7 +203,7 @@ async function configure(message) {
       state = await readState(endpoint);
     } catch (error) {
       // A first-time session connection can finish signing in on the host, then retry.
-      if (previous || error.status !== 401) {
+      if (requireSession || previous || error.status !== 401) {
         if (endpoint === previous && (error.status === 401 || error.status === 403)) {
           indicatorRevision++;
           await showIndicator(false, "Check your Forge sign-in and access");
@@ -234,8 +237,73 @@ async function configure(message) {
   return {};
 }
 
+// Keep proposals in trusted storage across service worker restarts. Each tab can hold one.
+const pairingLifetime = 5 * 60 * 1000;
+
+async function savePairings(pairings) {
+  if (pairings.length) await chrome.storage.local.set({ pendingPairings: pairings });
+  else await chrome.storage.local.remove("pendingPairings");
+}
+
+chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
+  if (message?.type !== "forge-time-tracking:connect" || Object.keys(message).length !== 1 ||
+      sender.id || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) || sender.tab.id < 0) return;
+  let endpoint;
+  try {
+    const { origin } = new URL(sender.url);
+    if (origin !== sender.origin) return;
+    endpoint = endpointUrl(new URL(defaultPath, origin).href);
+  } catch { return; }
+  queueConnectionWrite(async () => {
+    await storageReady;
+    const { pendingPairings = [] } = await chrome.storage.local.get("pendingPairings");
+    const now = Date.now();
+    const existing = pendingPairings.find(p => p.tabId === sender.tab.id && p.endpoint === endpoint && p.expires > now);
+    if (existing) return { nonce: existing.nonce };
+    const recent = pendingPairings.filter(p => p.tabId !== sender.tab.id && p.expires > now);
+    const nonce = crypto.randomUUID();
+    await savePairings([...recent.slice(-31), { tabId: sender.tab.id, endpoint, nonce, expires: now + pairingLifetime }]);
+    return { nonce };
+  }).then(reply, () => reply({}));
+  return true;
+});
+
+chrome.tabs.onRemoved.addListener(tabId => queueConnectionWrite(async () => {
+  await storageReady;
+  const { pendingPairings } = await chrome.storage.local.get("pendingPairings");
+  if (pendingPairings?.some(p => p.tabId === tabId || p.expires <= Date.now())) {
+    await savePairings(pendingPairings.filter(p => p.tabId !== tabId && p.expires > Date.now()));
+  }
+}));
+
+async function handlePairing(message, sender) {
+  const { pendingPairings = [], endpoint = null } = await chrome.storage.local.get(["pendingPairings", "endpoint"]);
+  const proposal = pendingPairings.find(p => p.nonce === message.nonce && p.tabId === sender.tab.id && p.expires > Date.now());
+  if (!proposal) {
+    if (message.type === "confirmPairing") await releasePermission(endpointUrl(message.reviewedOrigin), endpoint);
+    throw Object.assign(new Error("This connection request expired. Return to Time Tracking and choose Connect browser extension again."), { status: 410 });
+  }
+  if (message.type === "reviewPairing") return { origin: new URL(proposal.endpoint).origin, previousEndpoint: endpoint };
+  if (message.type === "confirmPairing") {
+    if (message.reviewedOrigin !== new URL(proposal.endpoint).origin || message.previousEndpoint !== endpoint) {
+      await releasePermission(proposal.endpoint, endpoint);
+      throw Object.assign(new Error("Your connection changed. Return to Time Tracking and review the site again."), { status: 409 });
+    }
+    await configure({ type: "connect", endpoint: proposal.endpoint }, true);
+  } else if (message.type !== "cancelPairing") {
+    throw new Error("Unknown connection action.");
+  }
+  await savePairings(pendingPairings.filter(p => p !== proposal && p.expires > Date.now()));
+  return {};
+}
+
 async function handle(message, sender) {
   if (sender.id !== chrome.runtime.id) throw new Error("Unknown extension sender.");
+  if (sender.frameId === 0 && Number.isInteger(sender.tab?.id) &&
+      sender.url?.split("#")[0] === chrome.runtime.getURL("connect.html")) {
+    await storageReady;
+    return queueConnectionWrite(() => handlePairing(message, sender));
+  }
   const popup = sender.url === chrome.runtime.getURL("popup.html");
   const github = new URL(sender.url).origin === "https://github.com" && sender.frameId === 0 && sender.tab;
   if (!popup && !github) throw new Error("Unknown timer page.");

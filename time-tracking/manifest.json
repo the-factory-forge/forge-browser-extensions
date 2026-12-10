@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Forge Time Tracking",
-  "version": "0.0.0.1",
-  "version_name": "0.0.1-rc.0",
+  "version": "0.0.0.2",
+  "version_name": "0.0.1-rc.1",
   "description": "Track time and sync it with your own software",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq4aZgAsglyMSmn7G1OvMDKyC1/NWBl05LOoQesU03B+5d8hVa7ypM6iWECsurEDPcUBwTl8hh+GrVpMST0XOi5E0WWxUFysbQsBHxp53ioYIjB/EmhVVOGHrCi6aywXSO9cg5ipFPhdNb33XwR9ZT/1by4JTxhpkx5kypVB0iSdWWjgg9WNZ0+Bw7F/gCBGRyTIN//J7cYB9R6a1xO13A+Z56lOecBSaq61UZ88QAROysYeeC84Oa9BETlEs9hzW1TCFiWXhsx1yllgJPx6C0/NHPZ5jOP0j/3zJOpIVb+v9nvLiVDEu8U8znlZFhAHY/+gGX7MfdhqnJBpIg1pEzQIDAQAB",
   "icons": {
@@ -13,7 +13,16 @@
     "default_popup": "popup.html", "default_title": "Forge Time Tracking",
     "default_icon": { "16": "icons/corner-16.png", "32": "icons/corner-32.png" }
   },
+  "externally_connectable": {
+    "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; frame-ancestors 'none'"
+  },
   "web_accessible_resources": [{
+    "resources": ["connect.html"],
+    "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+  }, {
     "resources": ["icons/corner-32.png"], "matches": ["https://github.com/*"],
     "use_dynamic_url": true
   }],

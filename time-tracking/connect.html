@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connect to Forge Time Tracking</title>
+    <link rel="icon" href="icons/corner-32.png">
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="connect.js"></script>
+  </head>
+  <body class="connection-page">
+    <main>
+      <header>
+        <img src="icons/corner-96.png" width="32" height="32" alt="">
+        <h1>Forge Time Tracking</h1>
+      </header>
+      <h2 id="heading">Connect this site?</h2>
+      <p><strong id="site"></strong></p>
+      <p id="previous" hidden></p>
+      <p id="status" role="status">Checking the connection request…</p>
+      <div class="actions">
+        <button type="button" class="primary" id="confirm" disabled>Connect</button>
+        <button type="button" id="back">Cancel</button>
+      </div>
+    </main>
+  </body>
+</html>

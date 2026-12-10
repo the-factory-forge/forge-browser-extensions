@@ -10,7 +10,7 @@ Your browser uses your existing Forge sign-in cookie to authenticate requests to
 
 ## Storage and sharing
 
-The extension saves the server address and project preferences in your browser. Timer requests go to the Forge server you configure. The extension includes no advertising or analytics service. Your Forge server operator manages the stored time entries and access to them.
+When a site requests a connection, the extension records the site's address and a short-lived request identifier in your browser so you can review the site before granting access. The requesting page receives only the request identifier. After you confirm, the extension checks your Forge session on that site and saves the verified server address. Project preferences are also saved in your browser. Timer requests go to the Forge server you choose. The extension includes no advertising or analytics service. Your Forge server operator manages stored time entries and access to them.
 
 ## Your controls
 
